@@ -1,0 +1,293 @@
+---
+title: "Info Final Project - Join Data & Dashboard Analysis"
+author: "Bella Nguyen, Tara Sardana, & Naya Nebriaga"
+format:
+  dashboard:
+    theme: sandstone
+    embed-resources: true
+    orientation: rows
+editor: source
+execute:
+  echo: false
+---
+
+```{r}
+#| label: setup
+library(dplyr)
+library(stringr)
+library(ggplot2)
+library(scales)
+library(tidyr)
+
+superbowl_commericals <- read.csv("https://raw.githubusercontent.com/fivethirtyeight/superbowl-ads/main/superbowl-ads.csv")
+superbowl_views <- read.csv("superbowl_commercials.csv")
+
+superbowl_ads_clean <- superbowl_commericals |>
+  mutate(
+    brand = str_to_lower(str_trim(brand)),
+    year = as.numeric(year)
+  )
+
+superbowl_views_clean <- superbowl_views |>
+  mutate(
+    brand = str_to_lower(str_trim(Brand)),
+    year = as.numeric(Year)
+  )
+
+joined <- left_join(
+  superbowl_ads_clean,
+  superbowl_views_clean,
+  by = c("brand", "year"),
+  relationship = "many-to-many"
+)
+
+joined_clean <- joined |>
+  select(
+    brand, year,
+    Funny, Patriotic, Celebrity, Danger, Animals,
+    Youtube.Views, Youtube.Likes, TV.Viewers
+  ) |>
+  distinct() |>
+  mutate(year = as.integer(year)) |>
+  filter(
+    !is.na(Youtube.Views),
+    !is.na(Youtube.Likes),
+    !is.na(TV.Viewers)
+  )
+```
+
+# Data Context
+
+## Row {height=32%}
+
+### Project Overview
+
+Our project explores how Super Bowl commercials perform on YouTube and what makes some ads more engaging than others. The Super Bowl is also a major moment for those in the advertising world, where brands try to create commercials that people will continue watching and discuss long after the game ends. Recent coverage of Super Bowl advertising has shown that digital engagement now matters alongside traditional TV reach, since brands have begun to track how ads perform on platforms like YouTube after they air.
+
+Super Bowl commercials matter because the game reaches an enormous audience. Nielsen reported that Super Bowl LX drew **125.6 million viewers across platforms in February 2026**, demonstrating how large the potential audience for these advertisements is. Because so many people watch the game and often revisit ads online afterward, the Super Bowl provides a unique opportunity to study which kinds of advertising strategies attract attention and engagement.
+
+Overall, our project focuses on the following **big-picture questions**:
+
+**Do specific ad traits (e.g., Funny, Celebrity, Patriotic, Animals) predict higher YouTube engagement (Views and Likes)?**
+
+**Which brands had the most engagement?**
+
+**Have the highest-view traits changed over time, and do they differ by brand?**
+
+
+To answer these questions, we combine two datasets that capture different aspects of Super Bowl advertising.  For ad content, we use **FiveThirtyEight’s Super Bowl ads dataset**, which labels commercials by characteristics such as whether they are funny, patriotic, include animals, or feature celebrities. For ad performance, we use the **Maven Analytics Super Bowl Commercials dataset**, which includes measures such as views and other engagement-related indicators.
+
+These datasets allow us to connect what appears in an advertisement with how audiences respond to it online. The data sources can be found here:
+
+- Maven Analytics Super Bowl Commercials dataset: https://mavenanalytics.io/data-playground/super-bowl-commercials  
+- FiveThirtyEight Super Bowl Ads dataset: https://github.com/fivethirtyeight/superbowl-ads
+
+This analysis answers an interesting question because it connects creative advertising choices to measurable audience behavior. Instead of only asking which commercials aired, our project asks which traits actually seem to attract attention and whether certain brands are more successful than others at generating engagement.
+
+There are also important limitations and ethical considerations when using these datasets. First, YouTube views and likes do not fully capture whether an ad was persuasive, memorable, or effective at driving purchases. Second, the trait labels in the dataset were coded by people, which means categories like “funny” or “patriotic” may involve subjective judgment. Finally, the dataset focuses on ads from a limited set of brands rather than every Super Bowl advertiser, so the findings may not generalize to all commercials.
+
+
+## Row
+
+### Dataset 1: Super Bowl Commercials
+
+The first dataset was created by FiveThirtyEight, a data journalism organization known for collecting and analyzing public data. It is publicly available through their GitHub repository at <https://github.com/fivethirtyeight/superbowl-ads/blob/main/superbowl-ads.csv>. This dataset is useful because it provides structured information about Super Bowl advertisements and the traits they contain.
+
+Each row in this dataset represents one Super Bowl commercial aired in a given year. The data records variables such as `brand`, `year`, and several descriptive ad-trait fields, allowing us to compare commercials across time and across brands. The dataset contains 247 rows and 10 columns. It reflects the U.S. Super Bowl advertising context and focuses on nationally visible commercials associated with one of the largest televised events in the country.
+
+A major strength of this sample is that it captures highly visible ads seen by very large audiences. A major limitation is that it only includes brands able to afford Super Bowl advertising, so it is not representative of advertising as a whole. For our project, though, it is still a strong dataset because it directly captures the type of ads we want to study.
+
+## Row
+
+### Dataset 2: Superbowl Views
+
+The second dataset is a Super Bowl commercial performance dataset stored locally in our project as `superbowl_commercials.csv`, with public-facing information available through Maven Analytics at <https://mavenanalytics.io/data-playground/super-bowl-commercials?>. This dataset includes performance measures tied to ads, such as YouTube views, YouTube likes, and TV viewers, along with identifiers like `Brand` and `Year` that make joining possible.
+
+Each row represents one Super Bowl ad from a specific brand in a specific year. The dataset contains 499 rows and 25 columns. It includes engagement metrics, performance outcomes, and ad-related variables that allow us to examine which kinds of advertisements receive more attention from viewers. Because it includes both online and television-related measures, it adds outcome data that the first dataset does not provide.
+
+A major benefit of this sample is that it gives measurable indicators of ad performance rather than only descriptive ad traits. A limitation is that online engagement metrics, especially YouTube activity, may not fully represent all viewers equally. Viewers who only watched ads live on television, older audiences, or less online audiences may be underrepresented in those measures.
+
+## Row
+
+### Join Strategy and Data Context
+
+We join the two datasets using the variables `brand` and `year`. To make the join work, we standardized the brand names by converting them to lowercase and trimming extra spaces, and we converted year into numeric format in both datasets. We needed this transformation because small differences in capitalization or spacing could prevent otherwise matching rows from joining correctly. Without this string cleaning, the combined dataset would have missed valid matches and produced weaker analysis.
+
+After joining, the cleaned dataset allows us to analyze both what kinds of traits appear in Super Bowl ads and how those ads performed. In the cleaned joined dataset, we keep the variables `brand`, `year`, `Funny`, `Patriotic`, `Celebrity`, `Danger`, `Animals`, `Youtube.Views`, `Youtube.Likes`, and `TV.Viewers`. We also remove exact duplicates and filter out rows missing key performance metrics so that our comparisons are based on actual measurable outcomes.
+
+## Row
+
+### Coding Notes for Data Context
+
+In our analysis, we used several basic tools from class, including `mutate()`, `filter()`, `summarize()`, `distinct()`, `arrange()`, and `group_by()`. These functions helped us clean variables, remove unusable observations, summarize outcomes, and organize the data in ways that made our graphs interpretable.
+
+We also used string tools that were especially important to the success of the join. `str_trim()` removes extra spaces from text values, and `str_to_lower()` converts text to lowercase. We could not solve that matching problem as reliably with only the simpler wrangling tools because the issue involved inconsistent text formatting across datasets. We learned to use these functions through course-style wrangling logic, documentation for the `stringr` package, and practice while troubleshooting our join.
+
+Another important tool was `pivot_longer()`, which reshapes summarized data from wide format into long format. We used it because a single bar chart comparing multiple ad traits is much easier to build when the trait names and values are stored in a long layout. We learned to use it through examples of tidy-data formatting and by applying that logic to our own summarized output.
+
+# Question 1
+
+## Row {height=30%}
+
+### Research Question 1
+
+**Do specific ad traits, such as humor, predict higher YouTube engagement?**
+
+This visualization compares YouTube views for ads labeled funny versus not funny. A boxplot is useful here because it shows the center, spread, and outliers for both groups. Because YouTube views can vary dramatically from one ad to another, a log scale makes the comparison more readable and prevents a few unusually viral ads from dominating the graph.
+
+## Row {height=70%}
+
+### YouTube Views by Whether the Ad Is Funny
+
+```{r}
+#| echo: true
+joined_clean |>
+  filter(!is.na(Funny), Youtube.Views > 0) |>
+  ggplot(aes(x = as.factor(Funny), y = Youtube.Views, fill = as.factor(Funny))) +
+  geom_boxplot() +
+  scale_y_log10(labels = label_number()) +
+  labs(
+    title = "YouTube Views by Whether the Ad Is Funny",
+    x = "Funny Ad",
+    y = "YouTube Views (log scale)",
+    fill = "Funny Ad"
+  )
+```
+
+## Row
+
+### Interpretation
+
+This graph helps us compare whether funny ads tend to have a different distribution of YouTube views than non-funny ads. Rather than relying on just one average value, the boxplot shows overall spread and possible outliers. This is useful because online engagement is often highly uneven across advertisements.
+
+# Question 2
+
+## Row {height=30%}
+
+### Research Question 2
+
+**Are certain ad traits associated with higher TV viewership, and does that relationship differ from YouTube engagement?**
+
+To explore this, we calculate the average TV viewers for ads with different traits and compare them in a bar chart. We use `pivot_longer()` here because it reshapes our summarized results into a long format that is much easier to graph clearly in `ggplot2`. Without reshaping, the comparison would be much harder to present cleanly.
+
+## Row {height=70%}
+
+### Average TV Viewers by Ad Trait
+
+```{r}
+#| echo: true
+trait_tv <- joined_clean |>
+  summarize(
+    Funny = mean(TV.Viewers[Funny == TRUE], na.rm = TRUE),
+    Celebrity = mean(TV.Viewers[Celebrity == TRUE], na.rm = TRUE),
+    Patriotic = mean(TV.Viewers[Patriotic == TRUE], na.rm = TRUE),
+    Animals = mean(TV.Viewers[Animals == TRUE], na.rm = TRUE),
+    Danger = mean(TV.Viewers[Danger == TRUE], na.rm = TRUE)
+  ) |>
+  pivot_longer(
+    cols = everything(),
+    names_to = "Trait",
+    values_to = "Avg_TV_Viewers"
+  ) |>
+  arrange(desc(Avg_TV_Viewers))
+
+ggplot(trait_tv, aes(x = reorder(Trait, Avg_TV_Viewers), y = Avg_TV_Viewers, fill = Trait)) +
+  geom_col() +
+  coord_flip() +
+  scale_y_continuous(labels = label_number()) +
+  labs(
+    title = "Average TV Viewers by Ad Trait",
+    x = "Ad Trait",
+    y = "Average TV Viewers",
+    fill = "Ad Trait"
+  )
+```
+
+## Row
+
+### Interpretation
+
+This graph allows us to compare which traits are associated with higher average TV viewership. It also gives us a broadcast-based perspective that can be compared to the online engagement patterns seen in Question 1. That matters because an ad can perform differently on television than it does online.
+
+# Question 3
+
+## Row {height=30%}
+
+### Research Question 3
+
+**How have Super Bowl ad performance metrics changed over time?**
+
+This graph looks at how average YouTube views changed over time in the joined dataset. A line graph is the best choice here because `year` is a time variable, and the goal is to show trend and direction across years. We use average views rather than total views so that years with different numbers of ads remain more comparable.
+
+## Row {height=70%}
+
+### Average YouTube Views Over Time
+
+```{r}
+#| echo: true
+views_over_time <- joined_clean |>
+  group_by(year) |>
+  summarize(avg_views = mean(Youtube.Views, na.rm = TRUE)) |>
+  arrange(year)
+
+ggplot(views_over_time, aes(x = year, y = avg_views)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  scale_y_continuous(labels = label_number()) +
+  labs(
+    title = "Average YouTube Views Over Time",
+    x = "Year",
+    y = "Average YouTube Views"
+  )
+```
+
+## Row
+
+### Interpretation
+
+This graph helps show whether online engagement with Super Bowl ads has generally increased, decreased, or fluctuated over time. Looking at the trend over time gives a broader view of how ad performance may be shifting with changing media habits and audience behavior.
+
+# Group Information
+
+## Row
+
+### Group Topic and Collaboration
+
+Our group chose to study Super Bowl ads because we were all interested in how ad design, production choices, and audience response connect to one another. We noticed that Super Bowl commercials often vary in humor, celebrity use, and overall production effort, which made the topic a good fit for a joined-data analysis.
+
+## Row
+
+### Group Members
+
+Bella Nguyen (Foster School of Business, University of Washington; bells13@uw.edu) is interested in the marketing side of Super Bowl ads and how branding strategies shape audience attention. She is also interested in how data can be used to understand consumer behavior and communication trends.
+
+Naya Nebriaga (Department of Economics, University of Washington; nnebri@uw.edu) is interested in the revenue and cost-related side of advertisement production. She is also interested in using data to study economic decision-making and business outcomes.
+
+Tara Sardana (University of Washington; tara2006@uw.edu) is interested in the behind-the-scenes production decisions involved in ads, such as celebrity selection and creative direction. She is also interested in product management and in using data to support strategic decision-making.
+
+## Row
+
+### Coding Notes
+
+We mostly used tools from class activities, lectures, and readings. When we got stuck on small operational steps, we used ChatGPT to help point us in the right direction without having AI complete the actual analysis for us.
+
+Code was kept visible for our key graph chunks so that viewers can inspect how the results were created. We also made sure that each chunk handled one main analytical task, such as filtering the data for a graph, summarizing trait-based viewership, or computing averages across years.
+
+# Conclusion
+
+## Row
+
+### Summary Takeaways
+
+This project suggests that ad traits and performance metrics can be meaningfully explored together when the datasets are joined on brand and year. One major takeaway is that funny ads appear to differ in YouTube engagement from non-funny ads, suggesting that humor may matter for online visibility. A second takeaway is that traits do not necessarily align the same way across TV and YouTube outcomes, meaning broadcast reach and digital engagement may capture different kinds of audience behavior. A third takeaway is that average performance changes over time, which shows that media context matters when interpreting ad success.
+
+These findings help answer our big-picture questions by showing that ad content traits can be linked to measurable audience response, but that the relationship depends on which metric is used. In other words, there does not appear to be one single formula for a successful ad. Instead, the results point to a more nuanced pattern in which certain traits may be more strongly associated with specific kinds of audience attention.
+
+## Row
+
+### Limits and Future Directions
+
+At the same time, our analysis likely overestimates the behavior of audiences who engage with ads online because YouTube-based outcomes are easier to measure in this dataset than broader viewer reactions. It may also underestimate how viewers responded to ads that were memorable on television but not heavily revisited online. Because the sample focuses mainly on major Super Bowl advertisers, it should not be treated as an unbiased estimate of advertising performance in general.
+
+Future work could add ad cost, ad length, sentiment analysis, or more platform-specific data to better answer our broader questions. We would also be interested in studying whether certain traits become more or less effective in different media environments over time.
+
